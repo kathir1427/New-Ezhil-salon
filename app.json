@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "Kings Salon Pro",
+    "slug": "kings-salon-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "android": {
+      "package": "com.kingssalon.billingapp"
+    }
+  }
+}
