@@ -1,0 +1,452 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  StyleSheet, Text, View, ScrollView, Image, TouchableOpacity, 
+  TextInput, SafeAreaView, StatusBar, Alert, Linking, Share, Switch, Platform 
+} from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+const FONTS = {
+  title: Platform.OS === 'ios' ? 'Georgia-Bold' : 'serif',
+  stylish: Platform.OS === 'ios' ? 'Didot-Bold' : 'serif',
+  body: Platform.OS === 'ios' ? 'Helvetica Neue' : 'sans-serif-medium',
+};
+
+const INITIAL_SERVICES = [
+  { id: '1', nameTa: 'மாடர்ன் ஹேர்கட்', nameEn: 'Modern Executive Haircut', price: 250, category: 'HAIR', image: 'https://unsplash.com' },
+  { id: '2', nameTa: 'பியர்ட் டிரிம் & ஷேப்', nameEn: 'Royal Beard Trim & Shape', price: 150, category: 'BEARD', image: 'https://unsplash.com' },
+  { id: '3', nameTa: 'சார்க்கோல் டீ-டான் ஃபேஷியல்', nameEn: 'Charcoal De-Tan Facial', price: 900, category: 'SKIN', image: 'https://unsplash.com' },
+  { id: '4', nameTa: 'ஹேர் கலரிங் & ஸ்பா', nameEn: 'Keratin Hair Color & Spa', price: 1100, category: 'SPA', image: 'https://unsplash.com' },
+  { id: '5', nameTa: 'ஹெட் ஆயில் மசாஜ்', nameEn: 'Ayurvedic Head Massage', price: 300, category: 'RELAX', image: 'https://unsplash.com' },
+  { id: '6', nameTa: 'குரூம் மேக்கப் பேக்கேஜ்', nameEn: 'Luxury Groom Makeover', price: 4500, category: 'WEDDING', image: 'https://unsplash.com' },
+];
+
+const INITIAL_STAFF = [
+  { id: 's1', name: 'கார்த்திக் (Karthik)', role: 'Senior Stylist' },
+  { id: 's2', name: 'சூர்யா (Surya)', role: 'Beard & Facial Expert' },
+];
+
+export default function App() {
+  const [lang, setLang] = useState('en'); 
+  const [shopName, setShopName] = useState('KINGS MEN\'S SALON & STUDIO');
+  const [shopAddress, setShopAddress] = useState('Mission Street, Puducherry');
+  const [gstNumber, setGstNumber] = useState('34AAACK1234F1Z5');
+  const [logoUrl, setLogoUrl] = useState('https://unsplash.com');
+  const [gstRate, setGstRate] = useState('18');
+
+  const [activeTab, setActiveTab] = useState('Home');
+  const [services, setServices] = useState(INITIAL_SERVICES);
+  const [staffList, setStaffList] = useState(INITIAL_STAFF);
+  const [customers, setCustomers] = useState([]);
+  const [bills, setBills] = useState([]);
+  const [appointments, setAppointments] = useState([]);
+
+  // பில்லிங் மாநிலங்கள்
+  const [custName, setCustName] = useState('');
+  const [custPhone, setCustPhone] = useState('');
+  const [selectedServices, setSelectedServices] = useState([]);
+  const [selectedStaff, setSelectedStaff] = useState(INITIAL_STAFF[0].name);
+  const [discount, setDiscount] = useState('0');
+  const [includeGst, setIncludeGst] = useState(true);
+  const [paymentMode, setPaymentMode] = useState('Cash');
+
+  // அப்பாயின்ட்மென்ட் மாநிலங்கள்
+  const [appName, setAppName] = useState('');
+  const [appPhone, setAppPhone] = useState('');
+  const [appDate, setAppDate] = useState(new Date().toLocaleDateString('en-GB'));
+  const [appTime, setAppTime] = useState('11:00 AM');
+  const [appService, setAppService] = useState('Modern Executive Haircut');
+  const [appStaff, setAppStaff] = useState(INITIAL_STAFF[0].name);
+
+  // தேடல் & Admin மாநிலங்கள்
+  const [searchQuery, setSearchQuery] = useState('');
+  const [newServiceNameEn, setNewServiceNameEn] = useState('');
+  const [newServiceNameTa, setNewServiceNameTa] = useState('');
+  const [newServicePrice, setNewServicePrice] = useState('');
+  const [newStaffName, setNewStaffName] = useState('');
+
+  useEffect(() => {
+    loadSavedData();
+  }, []);
+
+  const loadSavedData = async () => {
+    try {
+      const savedConfig = await AsyncStorage.getItem('SALON_CFG_V4');
+      const savedServices = await AsyncStorage.getItem('SALON_SRV_V4');
+      const savedStaff = await AsyncStorage.getItem('SALON_STF_V4');
+      const savedCustomers = await AsyncStorage.getItem('SALON_CST_V4');
+      const savedBills = await AsyncStorage.getItem('SALON_BIL_V4');
+      const savedApps = await AsyncStorage.getItem('SALON_APP_V4');
+
+      if (savedConfig) {
+        const cfg = JSON.parse(savedConfig);
+        if (cfg.shopName) setShopName(cfg.shopName);
+        if (cfg.shopAddress) setShopAddress(cfg.shopAddress);
+        if (cfg.gstNumber) setGstNumber(cfg.gstNumber);
+        if (cfg.logoUrl) setLogoUrl(cfg.logoUrl);
+        if (cfg.gstRate) setGstRate(cfg.gstRate);
+        if (cfg.lang) setLang(cfg.lang);
+      }
+      if (savedServices) setServices(JSON.parse(savedServices));
+      if (savedStaff) {
+        const parsedStaff = JSON.parse(savedStaff);
+        setStaffList(parsedStaff);
+        if (parsedStaff.length > 0) {
+          setSelectedStaff(parsedStaff[0].name);
+          setAppStaff(parsedStaff[0].name);
+        }
+      }
+      if (savedCustomers) setCustomers(JSON.parse(savedCustomers));
+      if (savedBills) setBills(JSON.parse(savedBills));
+      if (savedApps) setAppointments(JSON.parse(savedApps));
+    } catch (e) {
+      console.log('Load error', e);
+    }
+  };
+
+  const saveConfig = async (updatedFields) => {
+    const currentConfig = { shopName, shopAddress, gstNumber, logoUrl, gstRate, lang, ...updatedFields };
+    await AsyncStorage.setItem('SALON_CFG_V4', JSON.stringify(currentConfig));
+  };
+
+  const toggleLanguage = () => {
+    const nextLang = lang === 'en' ? 'ta' : 'en';
+    setLang(nextLang);
+    saveConfig({ lang: nextLang });
+  };
+
+  const toggleServiceSelection = (service) => {
+    const exists = selectedServices.find(item => item.id === service.id);
+    if (exists) {
+      setSelectedServices(selectedServices.filter(item => item.id !== service.id));
+    } else {
+      setSelectedServices([...selectedServices, service]);
+    }
+  };
+
+  const calculateSubTotal = () => selectedServices.reduce((sum, item) => sum + item.price, 0);
+  const calculateTaxableAmount = () => Math.max(0, calculateSubTotal() - (parseInt(discount) || 0));
+  const calculateGstAmount = () => includeGst ? Math.round((calculateTaxableAmount() * (parseFloat(gstRate) || 0)) / 100) : 0;
+  const calculateGrandTotal = () => calculateTaxableAmount() + calculateGstAmount();
+
+  // WhatsApp பில் அனுப்புதல்
+  const sendWhatsAppBill = (bill) => {
+    const isEn = lang === 'en';
+    const gstText = bill.gstAmount > 0 
+      ? `🏛️ GST (${bill.gstRate}%): ₹${bill.gstAmount} (CGST ₹${(bill.gstAmount/2).toFixed(1)} + SGST ₹${(bill.gstAmount/2).toFixed(1)})\n`
+      : '';
+
+    const message = isEn 
+      ? `*💈 ${shopName.toUpperCase()} 💈*\n📍 ${shopAddress}\n` +
+        (bill.gstAmount > 0 ? `📋 GSTIN: ${gstNumber}\n` : '') +
+        `--------------------------------\n` +
+        `🧾 Invoice: ${bill.id} | Date: ${bill.date}\n` +
+        `👤 Customer: ${bill.customerName}\n` +
+        `💇 Stylist: ${bill.stylist}\n` +
+        `✂️ Services: ${bill.items}\n` +
+        `--------------------------------\n` +
+        `💵 Subtotal: ₹${bill.subTotal}\n` +
+        (bill.discount > 0 ? `🏷️ Discount: -₹${bill.discount}\n` : '') +
+        gstText +
+        `💳 Payment: ${bill.paymentMode}\n` +
+        `*💰 GRAND TOTAL: ₹${bill.amount}*\n` +
+        `--------------------------------\n` +
+        `Thank you for visiting! See you again! ✨`
+      : `*💈 ${shopName.toUpperCase()} 💈*\n📍 ${shopAddress}\n` +
+        (bill.gstAmount > 0 ? `📋 GSTIN: ${gstNumber}\n` : '') +
+        `--------------------------------\n` +
+        `🧾 பில் எண்: ${bill.id} | தேதி: ${bill.date}\n` +
+        `👤 வாடிக்கையாளர்: ${bill.customerName}\n` +
+        `💇 ஸ்டைலிஸ்ட்: ${bill.stylist}\n` +
+        `✂️ சேவைகள்: ${bill.items}\n` +
+        `--------------------------------\n` +
+        `💵 கூட்டுத்தொகை: ₹${bill.subTotal}\n` +
+        (bill.discount > 0 ? `🏷️ தள்ளுபடி: -₹${bill.discount}\n` : '') +
+        gstText +
+        `💳 கட்டணம்: ${bill.paymentMode}\n` +
+        `*💰 மொத்தத் தொகை: ₹${bill.amount}*\n` +
+        `--------------------------------\n` +
+        `நன்றி! மீண்டும் வருக! 🙏`;
+
+    const cleanPhone = bill.phone.replace(/[^0-9]/g, '');
+    const formattedPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const url = `https://wa.me{formattedPhone}?text=${encodeURIComponent(message)}`;
+
+    Linking.openURL(url).catch(() => Share.share({ message }));
+  };
+
+  // WhatsApp அப்பாயின்ட்மென்ட் உறுதிப்படுத்தல்
+  const sendWhatsAppBooking = (app) => {
+    const isEn = lang === 'en';
+    const message = isEn
+      ? `*📅 APPOINTMENT CONFIRMED - ${shopName}*\n` +
+        `Hello *${app.name}*,\n` +
+        `Your grooming session is booked!\n` +
+        `📆 Date: ${app.date}\n` +
+        `⏰ Time: ${app.time}\n` +
+        `✂️ Service: ${app.service}\n` +
+        `💇 Stylist: ${app.stylist}\n` +
+        `📍 Location: ${shopAddress}\n` +
+        `Please arrive 5 mins early. Thank you! 💈`
+      : `*📅 அப்பாயின்ட்மென்ட் உறுதி செய்யப்பட்டது - ${shopName}*\n` +
+        `வணக்கம் *${app.name}*,\n` +
+        `உங்கள் முன்பதிவு விவரங்கள்:\n` +
+        `📆 தேதி: ${app.date}\n` +
+        `⏰ நேரம்: ${app.time}\n` +
+        `✂️ சேவை: ${app.service}\n` +
+        `💇 ஸ்டைலிஸ்ட்: ${app.stylist}\n` +
+        `📍 இடம்: ${shopAddress}\n` +
+        `நன்றி! 💈`;
+
+    const cleanPhone = app.phone.replace(/[^0-9]/g, '');
+    const formattedPhone = cleanPhone.length === 10 ? `91${cleanPhone}` : cleanPhone;
+    const url = `https://wa.me{formattedPhone}?text=${encodeURIComponent(message)}`;
+    Linking.openURL(url).catch(() => Share.share({ message }));
+  };
+
+  // புதிய அப்பாயின்ட்மென்ட் சேமித்தல்
+  const handleBookAppointment = async () => {
+    if (!appName.trim() || !appPhone.trim()) {
+      Alert.alert('Info', lang === 'en' ? 'Enter client name and phone number.' : 'வாடிக்கையாளர் பெயர் மற்றும் போன் நம்பரை உள்ளிடவும்.');
+      return;
+    }
+    const newApp = {
+      id: Date.now().toString(),
+      name: appName.trim(),
+      phone: appPhone.trim(),
+      date: appDate,
+      time: appTime,
+      service: appService,
+      stylist: appStaff,
+      status: 'Booked'
+    };
+    const updatedApps = [newApp, ...appointments];
+    setAppointments(updatedApps);
+    await AsyncStorage.setItem('SALON_APP_V4', JSON.stringify(updatedApps));
+
+    Alert.alert(
+      lang === 'en' ? 'Booking Confirmed! 📅' : 'முன்பதிவு செய்யப்பட்டது! 📅',
+      lang === 'en' ? 'Send confirmation message on WhatsApp?' : 'வாடிக்கையாளருக்கு WhatsApp-ல் தகவல் அனுப்பவா?',
+      [
+        { text: 'OK' },
+        { text: 'WhatsApp 📲', onPress: () => sendWhatsAppBooking(newApp) }
+      ]
+    );
+    setAppName('');
+    setAppPhone('');
+  };
+
+  // அப்பாயின்ட்மெண்ட்டை நேரடியாக பில்லுக்கு மாற்றுதல்
+  const convertAppointmentToBill = (app) => {
+    setCustName(app.name);
+    setCustPhone(app.phone);
+    setSelectedStaff(app.stylist);
+    setActiveTab('Billing');
+  };
+
+  const handleDeleteAppointment = async (id) => {
+    const updated = appointments.filter(a => a.id !== id);
+    setAppointments(updated);
+    await AsyncStorage.setItem('SALON_APP_V4', JSON.stringify(updated));
+  };
+
+  const handleCreateBill = async () => {
+    if (!custName.trim() || !custPhone.trim() || selectedServices.length === 0) {
+      Alert.alert(
+        lang === 'en' ? 'Missing Details' : 'தகவல் தேவை',
+        lang === 'en' ? 'Enter customer name, 10-digit phone & select services.' : 'பெயர், 10 இலக்க மொபைல் எண் மற்றும் சேவைகளைத் தேர்ந்தெடுக்கவும்.'
+      );
+      return;
+    }
+
+    const subTotal = calculateSubTotal();
+    const discAmount = parseInt(discount) || 0;
+    const gstAmount = calculateGstAmount();
+    const grandTotal = calculateGrandTotal();
+    const serviceNames = selectedServices.map(s => lang === 'en' ? s.nameEn : s.nameTa).join(', ');
+    
+    const newBill = {
+      id: `INV-${101 + bills.length}`,
+      customerName: custName.trim(),
+      phone: custPhone.trim(),
+      stylist: selectedStaff,
+      subTotal,
+      discount: discAmount,
+      gstRate: includeGst ? gstRate : '0',
+      gstAmount,
+      amount: grandTotal,
+      paymentMode,
+      date: new Date().toLocaleDateString('en-GB'),
+      items: serviceNames
+    };
+
+    const updatedBills = [newBill, ...bills];
+    setBills(updatedBills);
+    await AsyncStorage.setItem('SALON_BIL_V4', JSON.stringify(updatedBills));
+
+    let updatedCustomers = [];
+    const existingCust = customers.find(c => c.phone === custPhone.trim());
+    if (existingCust) {
+      updatedCustomers = customers.map(c => 
+        c.phone === custPhone.trim() 
+          ? { ...c, name: custName.trim(), visits: c.visits + 1, totalSpent: c.totalSpent + grandTotal } 
+          : c
+      );
+    } else {
+      updatedCustomers = [{
+        id: Date.now().toString(),
+        name: custName.trim(),
+        phone: custPhone.trim(),
+        visits: 1,
+        totalSpent: grandTotal
+      }, ...customers];
+    }
+    setCustomers(updatedCustomers);
+    await AsyncStorage.setItem('SALON_CST_V4', JSON.stringify(updatedCustomers));
+
+    Alert.alert(
+      lang === 'en' ? 'Invoice Created! ✅' : 'பில் தயார்! ✅',
+      lang === 'en' ? `Grand Total: ₹${grandTotal}\nSend receipt via WhatsApp?` : `மொத்தத் தொகை: ₹${grandTotal}\nWhatsApp-ல் பில் அனுப்பவா?`,
+      [
+        { text: lang === 'en' ? 'Close' : 'வேண்டாம்', onPress: () => setActiveTab('Home') },
+        { text: 'WhatsApp 📲', onPress: () => { sendWhatsAppBill(newBill); setActiveTab('Home'); } }
+      ]
+    );
+
+    setCustName('');
+    setCustPhone('');
+    setSelectedServices([]);
+    setDiscount('0');
+  };
+
+  // புதிய சேவை & ஸ்டாஃப் சேர்த்தல்
+  const handleAddService = async () => {
+    if (!newServiceNameEn.trim() || !newServicePrice.trim()) return;
+    const newItem = {
+      id: Date.now().toString(),
+      nameEn: newServiceNameEn.trim(),
+      nameTa: newServiceNameTa.trim() || newServiceNameEn.trim(),
+      price: parseInt(newServicePrice) || 100,
+      category: 'GROOMING',
+      image: 'https://unsplash.com'
+    };
+    const updated = [...services, newItem];
+    setServices(updated);
+    await AsyncStorage.setItem('SALON_SRV_V4', JSON.stringify(updated));
+    setNewServiceNameEn(''); setNewServiceNameTa(''); setNewServicePrice('');
+    Alert.alert('Success', lang === 'en' ? 'Service Added!' : 'புதிய சேவை சேர்க்கப்பட்டது!');
+  };
+
+  const handleAddStaff = async () => {
+    if (!newStaffName.trim()) return;
+    const newStf = { id: Date.now().toString(), name: newStaffName.trim(), role: 'Stylist' };
+    const updated = [...staffList, newStf];
+    setStaffList(updated);
+    await AsyncStorage.setItem('SALON_STF_V4', JSON.stringify(updated));
+    setNewStaffName('');
+    Alert.alert('Success', lang === 'en' ? 'Stylist Added!' : 'புதிய ஸ்டைலிஸ்ட் சேர்க்கப்பட்டார்!');
+  };
+
+  const handleDeleteStaff = async (id) => {
+    if (staffList.length <= 1) {
+      Alert.alert('Info', 'At least one stylist is required.');
+      return;
+    }
+    const updated = staffList.filter(s => s.id !== id);
+    setStaffList(updated);
+    await AsyncStorage.setItem('SALON_STF_V4', JSON.stringify(updated));
+  };
+
+  const totalRevenue = bills.reduce((sum, b) => sum + b.amount, 0);
+  const cashRevenue = bills.filter(b => b.paymentMode === 'Cash').reduce((sum, b) => sum + b.amount, 0);
+  const upiRevenue = bills.filter(b => b.paymentMode === 'UPI').reduce((sum, b) => sum + b.amount, 0);
+
+  const filteredCustomers = customers.filter(c => 
+    c.name.toLowerCase().includes(searchQuery.toLowerCase()) || c.phone.includes(searchQuery)
+  );
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <StatusBar barStyle="light-content" backgroundColor="#0D0D0D" />
+      
+      {/* பிராண்ட் தலைப்பு & மொழி மாற்றும் பட்டன் */}
+      <View style={styles.header}>
+        <Image source={{ uri: logoUrl }} style={styles.logoImage} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.headerTitle}>{shopName}</Text>
+          <Text style={styles.headerSub}>{shopAddress} • GST: {gstNumber}</Text>
+        </View>
+        <TouchableOpacity style={styles.langBtn} onPress={toggleLanguage}>
+          <Text style={styles.langBtnText}>{lang === 'en' ? 'தமிழ்' : 'ENG'}</Text>
+        </TouchableOpacity>
+      </View>
+
+      <ScrollView style={styles.content}>
+        {/* 1. HOME TAB */}
+        {activeTab === 'Home' && (
+          <View>
+            <Image source={{ uri: 'https://unsplash.com' }} style={styles.bannerImage} />
+            
+            <View style={styles.statsRow}>
+              <View style={[styles.statCard, { backgroundColor: '#161622' }]}>
+                <Text style={styles.statNumber}>₹{totalRevenue}</Text>
+                <Text style={styles.statLabel}>{lang === 'en' ? 'TOTAL REVENUE' : 'மொத்த வருமானம்'}</Text>
+              </View>
+              <View style={[styles.statCard, { backgroundColor: '#1F1F2E' }]}>
+                <Text style={styles.statNumber}>{appointments.length}</Text>
+                <Text style={styles.statLabel}>{lang === 'en' ? 'BOOKINGS' : 'முன்பதிவுகள்'}</Text>
+              </View>
+            </View>
+
+            <View style={styles.paymentSummary}>
+              <Text style={styles.paySumText}>💵 CASH: ₹{cashRevenue}</Text>
+              <Text style={styles.paySumText}>📱 UPI: ₹{upiRevenue}</Text>
+              <Text style={styles.paySumText}>👥 {lang === 'en' ? 'CLIENTS' : 'கஸ்டமர்'}: {customers.length}</Text>
+            </View>
+
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <TouchableOpacity style={[styles.primaryBtn, { flex: 0.48 }]} onPress={() => setActiveTab('Billing')}>
+                <Text style={styles.primaryBtnText}>{lang === 'en' ? '+ NEW BILL' : '+ புதிய பில்'}</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.secondaryBtn, { flex: 0.48 }]} onPress={() => setActiveTab('Appointments')}>
+                <Text style={styles.secondaryBtnText}>{lang === 'en' ? '📅 BOOK SLOT' : '📅 முன்பதிவு'}</Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.sectionTitle}>
+              {lang === 'en' ? `RECENT INVOICES (${bills.length})` : `சமீபத்திய பில்கள் (${bills.length})`}
+            </Text>
+
+            {bills.length === 0 ? (
+              <Text style={styles.emptyText}>
+                {lang === 'en' ? 'No invoices yet. Create your first bill!' : 'இதுவரை பில்கள் இல்லை. புதிய பில் போடவும்!'}
+              </Text>
+            ) : bills.map(bill => (
+              <View key={bill.id} style={styles.listCard}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.cardTitle}>{bill.customerName} • <Text style={{color:'#B8860B'}}>{bill.id}</Text></Text>
+                  <Text style={styles.cardSub}>{bill.items}</Text>
+                  <Text style={styles.dateText}>{bill.date} | 💇 {bill.stylist} | {bill.paymentMode}</Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.priceText}>₹{bill.amount}</Text>
+                  <TouchableOpacity style={styles.waSmallBtn} onPress={() => sendWhatsAppBill(bill)}>
+                    <Text style={styles.waSmallText}>📲 WhatsApp</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ))}
+          </View>
+        )}
+
+        {/* 2. APPOINTMENTS TAB */}
+        {activeTab === 'Appointments' && (
+          <View>
+            <Text style={styles.sectionTitle}>
+              {lang === 'en' ? '📅 APPOINTMENT BOOKING' : '📅 அப்பாயின்ட்மென்ட் முன்பதிவு'}
+            </Text>
+            <TextInput style={styles.input} placeholder={lang === 'en' ? 'Client Name' : 'வாடிக்கையாளர் பெயர்'} placeholderTextColor="#888" value={appName} onChangeText={setAppName} />
+            <TextInput style={styles.input} placeholder={lang === 'en' ? 'Mobile Number (10 digits)' : 'மொபைல் எண்'} placeholderTextColor="#888" keyboardType="phone-pad" maxLength={10} value={appPhone} onChangeText={setAppPhone} />
+            
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <TextInput style={[styles.input, { flex: 0.48 }]} placeholder="Date (DD/MM/YYYY)" value={appDate} onChangeText={setAppDate} />
+              <TextInput style={[sty
